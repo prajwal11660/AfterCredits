@@ -1,8 +1,13 @@
 
-from story_profile import create_story_profile
-from similarity import dictionary_similarity, tone_similarity
-from scorer import calculate_score
-from embedding_similarity import cosine_similarity
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from aftercredits.story_profile import create_story_profile
+from aftercredits.similarity import dictionary_similarity, tone_similarity
+from aftercredits.scorer import calculate_score
+from aftercredits.embedding_similarity import cosine_similarity
 
 
 movie_text = """

@@ -1,4 +1,4 @@
-from model_runtime import classify_zero_shot
+from .model_runtime import classify_zero_shot
 
 ATMOSPHERE = [
     "warm",

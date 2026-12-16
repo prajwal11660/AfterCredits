@@ -1,12 +1,13 @@
 import hashlib
 import json
 import logging
+import os
 from dataclasses import asdict
 from pathlib import Path
 
-from book_data import load_books
-from book_validation import log_book_issues, validate_books
-from story_profile import (
+from .book_data import load_books
+from .book_validation import log_book_issues, validate_books
+from .story_profile import (
     PROFILE_VERSION,
     StoryProfile,
     create_story_profile,
@@ -14,17 +15,11 @@ from story_profile import (
 )
 
 
-PROFILE_FILE = (
-    Path(__file__).resolve().parent.parent
-    / "data"
-    / "book_profiles.json"
+DEFAULT_PROFILE_FILE = (
+    Path(__file__).resolve().parents[2] / "data" / "book_profiles.json"
 )
-
-API_PROFILE_FILE = (
-    Path(__file__).resolve().parent.parent
-    / "data"
-    / "api_book_profiles.json"
-)
+PROFILE_FILE = Path(os.environ.get("AFTERCREDITS_PROFILE_PATH", DEFAULT_PROFILE_FILE))
+API_PROFILE_FILE = PROFILE_FILE
 
 PROFILE_FORMAT_VERSION = 1
 logger = logging.getLogger(__name__)
@@ -127,12 +122,12 @@ def _build_profiles(books, output_path):
     return prepared_books
 
 
-def build_book_profiles(books):
-    return _build_profiles(books, PROFILE_FILE)
+def build_book_profiles(books, output_path=None):
+    return _build_profiles(books, Path(output_path or PROFILE_FILE))
 
 
-def build_api_book_profiles(books):
-    return _build_profiles(books, API_PROFILE_FILE)
+def build_api_book_profiles(books, output_path=None):
+    return _build_profiles(books, Path(output_path or API_PROFILE_FILE))
 
 
 def _load_profiles(path, source_books=None):
@@ -247,7 +242,8 @@ def load_profiles_or_local_books():
     except ProfileCacheError as error:
         books = load_books()
         reason = (
-            f"{error} Local book data will be ranked with TF-IDF instead."
+            f"{error} Local book data will be ranked with TF-IDF or live "
+            "semantic scoring; no cached profiles are available."
         )
         logger.info(reason)
         return books, reason

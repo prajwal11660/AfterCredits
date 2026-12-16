@@ -4,8 +4,10 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import quote
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
-from lexical_similarity import (
+from .lexical_similarity import (
     lexical_similarities,
     title_similarity,
     token_coverage,
@@ -18,6 +20,19 @@ REQUEST_TIMEOUT_SECONDS = 5
 REQUEST_HEADERS = {
     "User-Agent": "AfterCredits/1.0 (book recommendation app)",
 }
+RETRY_POLICY = Retry(
+    total=3,
+    connect=3,
+    read=2,
+    status=3,
+    backoff_factor=0.4,
+    status_forcelist=(429, 500, 502, 503, 504),
+    allowed_methods=frozenset({"GET"}),
+    respect_retry_after_header=True,
+)
+SESSION = requests.Session()
+SESSION.mount("https://", HTTPAdapter(max_retries=RETRY_POLICY))
+SESSION.mount("http://", HTTPAdapter(max_retries=RETRY_POLICY))
 MAX_DISCOVERY_TOPICS = 4
 MAX_DESCRIPTION_LOOKUPS = 24
 
@@ -111,7 +126,7 @@ class OpenLibraryError(RuntimeError):
 
 
 def _get_json(url, params=None):
-    response = requests.get(
+    response = SESSION.get(
         url,
         params=params,
         headers=REQUEST_HEADERS,

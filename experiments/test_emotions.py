@@ -1,5 +1,10 @@
-from emotional_experience import extract_emotional_experiences
-from similarity import dictionary_similarity
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from aftercredits.emotional_experience import extract_emotional_experiences
+from aftercredits.similarity import dictionary_similarity
 
 stories = {
     "Movie": """

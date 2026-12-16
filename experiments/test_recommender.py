@@ -1,5 +1,10 @@
-from recommender import recommend_books
-from explanation import explain_recommendation
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from aftercredits.recommender import recommend_books
+from aftercredits.explanation import explain_recommendation
 
 
 books = [

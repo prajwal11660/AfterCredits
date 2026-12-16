@@ -6,11 +6,11 @@ from unittest.mock import patch
 import requests
 
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-import open_library
-from open_library import discover_books, merge_book_candidates
-from lexical_similarity import title_similarity
+from aftercredits import open_library
+from aftercredits.open_library import discover_books, merge_book_candidates
+from aftercredits.lexical_similarity import title_similarity
 
 
 class FakeResponse:
@@ -49,7 +49,7 @@ class OpenLibraryDiscoveryTests(unittest.TestCase):
                 })
             raise AssertionError(f"Unexpected Open Library URL: {url}")
 
-        with patch.object(open_library.requests, "get", side_effect=fake_get):
+        with patch.object(open_library.SESSION, "get", side_effect=fake_get):
             books, expansion, errors = discover_books(
                 "shashawank redemption",
                 "A man is jailed and escapes prison, finding hope and friendship.",
@@ -104,7 +104,7 @@ class OpenLibraryDiscoveryTests(unittest.TestCase):
 
     def test_network_failure_is_reported_and_local_fallback_can_continue(self):
         with patch.object(
-            open_library.requests,
+            open_library.SESSION,
             "get",
             side_effect=requests.Timeout("service timed out"),
         ):
@@ -138,7 +138,7 @@ class OpenLibraryDiscoveryTests(unittest.TestCase):
                 })
             raise AssertionError(f"Unexpected Open Library URL: {url}")
 
-        with patch.object(open_library.requests, "get", side_effect=fake_get):
+        with patch.object(open_library.SESSION, "get", side_effect=fake_get):
             books, _, errors = discover_books(
                 "shashawank redemption",
                 "A man is jailed and escapes prison.",

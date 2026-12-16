@@ -2,13 +2,13 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List
 
-from emotional_experience import extract_emotional_experiences
-from model_runtime import (
+from .emotional_experience import extract_emotional_experiences
+from .model_runtime import (
     classify_emotions,
     classify_zero_shot,
     create_semantic_embedding,
 )
-from tone import extract_tone
+from .tone import extract_tone
 
 
 PROFILE_VERSION = 2
@@ -108,7 +108,12 @@ class StoryProfile:
     embedding: List[float] = field(default_factory=list)
 
 
-def create_story_profile(title, text):
+def create_story_profile(
+    title,
+    text,
+    include_tone=False,
+    include_emotions=False,
+):
     if not isinstance(title, str) or not title.strip():
         raise ValueError("Story title must be a non-empty string.")
     if not isinstance(text, str) or not text.strip():
@@ -118,10 +123,10 @@ def create_story_profile(title, text):
     text = text.strip()
     themes = extract_themes(text)
     character_traits = extract_character_traits(text)
-    emotions = extract_emotions(text)
+    emotions = extract_emotions(text) if include_emotions else {}
     emotional_experiences = extract_emotional_experiences(text)
     embedding = create_embedding(text)
-    tone = extract_tone(text)
+    tone = extract_tone(text) if include_tone else {}
 
     profile = StoryProfile(
         title=title,

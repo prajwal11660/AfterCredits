@@ -4,15 +4,15 @@ from pathlib import Path
 import streamlit as st
 
 
-SRC_DIR = Path(__file__).resolve().parent
+SRC_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SRC_DIR))
 
-from book_profiles import (
+from aftercredits.book_profiles import (
     load_profiles_or_local_books,
 )
-from open_library import discover_books, merge_book_candidates
-from recommender import recommend_books
-from explanation import explain_recommendation
+from aftercredits.open_library import discover_books, merge_book_candidates
+from aftercredits.recommender import recommend_books
+from aftercredits.explanation import explain_recommendation
 
 st.set_page_config(
     page_title="AfterCredits",
@@ -53,6 +53,12 @@ top_k = st.slider(
     5
 )
 
+ranking_mode = st.selectbox(
+    "Ranking mode",
+    ["hybrid", "lexical", "neural_profile"],
+    help="Compare semantic reranking, the fast lexical baseline, and profile-based scoring.",
+)
+
 
 if st.button("Find My Books", type="primary"):
 
@@ -83,18 +89,13 @@ if st.button("Find My Books", type="primary"):
                     local_books,
                     discovered_books,
                 )
-                fallback_reason = (
-                    "Movie-specific Open Library candidates are ranked "
-                    "with local TF-IDF matching."
-                )
-
                 result = recommend_books(
                     movie_title,
                     movie_description,
                     books,
                     top_k=top_k,
-                    model_unavailable_reason=fallback_reason,
                     query_expansion=query_expansion,
+                    ranking_mode=ranking_mode,
                 )
 
                 movie_profile = result["movie_profile"]
@@ -103,8 +104,12 @@ if st.button("Find My Books", type="primary"):
             if result["method"] == "lexical_tfidf":
                 st.warning(
                     "Suggestions are retrieved from the local catalog and "
-                    "Open Library, then ranked against the plot using "
-                    "fast TF-IDF matching."
+                    "Open Library, then ranked with the Stage 1 lexical baseline."
+                )
+            if result["fallback_reason"]:
+                st.warning(
+                    "Neural ranking is unavailable; showing Stage 1 lexical "
+                    f"results instead. {result['fallback_reason']}"
                 )
             if discovered_books:
                 st.caption(
@@ -151,6 +156,15 @@ if st.button("Find My Books", type="primary"):
                     )
 
                 with st.expander("Why this book?"):
+                    stage_scores = book.get("stage_scores", {})
+                    if stage_scores:
+                        st.write("**Ranking score breakdown**")
+                        st.write(
+                            f"Lexical: {stage_scores.get('lexical', 0.0):.3f}  ·  "
+                            f"Bi-Encoder: {stage_scores.get('bi_encoder') or 0.0:.3f}  ·  "
+                            f"Cross-Encoder: {stage_scores.get('cross_encoder') or 0.0:.3f}"
+                        )
+
                     if book["method"] == "lexical_tfidf":
                         matched_terms = book["matched_terms"]
                         if matched_terms:
@@ -163,6 +177,12 @@ if st.button("Find My Books", type="primary"):
                                 "No direct keywords matched. This result "
                                 "may be a weak fit for your description."
                             )
+                        continue
+
+                    if book["method"] == "hybrid_rerank":
+                        matched_terms = book.get("matched_terms", [])
+                        if matched_terms:
+                            st.write("Matching terms: " + ", ".join(matched_terms))
                         continue
 
                     explanation = explain_recommendation(

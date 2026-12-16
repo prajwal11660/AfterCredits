@@ -1,4 +1,9 @@
-from story_profile import create_story_profile
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from aftercredits.story_profile import create_story_profile
 
 
 movie_text = """
@@ -80,7 +85,7 @@ print(f"  Emotions: {len(book_c_profile.emotions)}")
 print(f"  Embedding dimensions: {len(book_c_profile.embedding)}")
 
 
-from similarity import dictionary_similarity
+from aftercredits.similarity import dictionary_similarity
 
 print("\n==============================")
 print("Emotional Experience Similarity")

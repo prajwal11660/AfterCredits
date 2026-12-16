@@ -5,9 +5,9 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from book_profiles import load_profiles_or_local_books
-from open_library import discover_books, merge_book_candidates
-from recommender import recommend_books
+from .book_profiles import load_profiles_or_local_books
+from .open_library import discover_books, merge_book_candidates
+from .recommender import recommend_books
 
 
 logger = logging.getLogger(__name__)
@@ -24,6 +24,7 @@ class RecommendationRequest(BaseModel):
     movie_title: str = Field(min_length=1, max_length=200)
     movie_description: str = Field(min_length=1, max_length=5000)
     top_k: int = Field(default=5, ge=1, le=20)
+    ranking_mode: Literal["hybrid", "lexical", "neural_profile"] = "hybrid"
 
 
 class RecommendedBook(BaseModel):
@@ -31,16 +32,18 @@ class RecommendedBook(BaseModel):
     author: str
     description: str
     score: float
-    method: Literal["model", "lexical_tfidf"]
+    method: Literal["model", "lexical_tfidf", "hybrid_rerank"]
     matched_terms: list[str] = Field(default_factory=list)
     source: str
     source_url: str | None
     contributions: dict[str, float]
-    similarities: dict[str, float]
+    similarities: dict[str, float | None]
+    stage_scores: dict[str, float | None]
 
 
 class RecommendationResponse(BaseModel):
-    method: Literal["model", "lexical_tfidf"]
+    method: Literal["model", "lexical_tfidf", "hybrid_rerank"]
+    ranking_mode: Literal["hybrid", "lexical", "neural_profile"]
     fallback_reason: str | None
     recommendations: list[RecommendedBook]
 
@@ -64,7 +67,7 @@ def create_recommendations(
     request: RecommendationRequest,
 ) -> RecommendationResponse:
     try:
-        books, profile_error = get_book_catalog()
+        books, _profile_error = get_book_catalog()
     except (OSError, ValueError) as error:
         logger.exception("Could not load the book catalog.")
         raise HTTPException(
@@ -84,26 +87,16 @@ def create_recommendations(
             request.movie_description,
             books,
             top_k=request.top_k,
-            model_unavailable_reason=(
-                "Movie-specific candidates are ranked with TF-IDF."
-                if discovered_books
-                else profile_error
-            ),
             query_expansion=query_expansion,
+            ranking_mode=request.ranking_mode,
         )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
-    fallback_reason = None
-    if result["method"] == "lexical_tfidf":
-        fallback_reason = (
-            "Neural profiles are unavailable; recommendations were ranked "
-            "with local TF-IDF matching."
-        )
-
     return RecommendationResponse(
         method=result["method"],
-        fallback_reason=fallback_reason,
+        ranking_mode=result["ranking_mode"],
+        fallback_reason=result["fallback_reason"],
         recommendations=[
             RecommendedBook(
                 title=book["title"],
@@ -116,6 +109,7 @@ def create_recommendations(
                 source_url=book.get("source_url"),
                 contributions=book["contributions"],
                 similarities=book["similarities"],
+                stage_scores=book["stage_scores"],
             )
             for book in result["recommendations"]
         ],

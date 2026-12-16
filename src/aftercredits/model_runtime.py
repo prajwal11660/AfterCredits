@@ -1,3 +1,4 @@
+import math
 from functools import lru_cache
 
 
@@ -50,6 +51,21 @@ def _embedding_model():
         ) from error
 
 
+@lru_cache(maxsize=1)
+def _cross_encoder_model():
+    try:
+        from sentence_transformers import CrossEncoder
+
+        return CrossEncoder(
+            "cross-encoder/ms-marco-MiniLM-L-6-v2",
+            device="cpu",
+        )
+    except Exception as error:
+        raise ModelUnavailableError(
+            "The cross-encoder reranking model could not be loaded."
+        ) from error
+
+
 def classify_zero_shot(text, candidate_labels):
     try:
         return _zero_shot_classifier()(
@@ -77,11 +93,50 @@ def classify_emotions(text):
 
 
 def create_semantic_embedding(text):
+    return create_semantic_embeddings([text])[0]
+
+
+def create_semantic_embeddings(texts):
+    if not texts:
+        return []
     try:
-        return _embedding_model().encode(text).tolist()
+        embeddings = _embedding_model().encode(
+            texts,
+            show_progress_bar=False,
+        ).tolist()
+        if len(embeddings) != len(texts) or any(
+            not embedding
+            or any(
+                not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                for value in embedding
+            )
+            for embedding in embeddings
+        ):
+            raise ModelUnavailableError(
+                "The semantic embedding model returned invalid embeddings."
+            )
+        return embeddings
     except ModelUnavailableError:
         raise
     except Exception as error:
         raise ModelUnavailableError(
             "The semantic embedding model failed during inference."
+        ) from error
+
+
+def score_cross_encoder(pairs):
+    try:
+        scores = _cross_encoder_model().predict(pairs, show_progress_bar=False)
+        scores = [float(score) for score in scores]
+        if any(not math.isfinite(score) for score in scores):
+            raise ModelUnavailableError(
+                "The cross-encoder returned a non-finite score."
+            )
+        return scores
+    except ModelUnavailableError:
+        raise
+    except Exception as error:
+        raise ModelUnavailableError(
+            "The cross-encoder reranking model failed during inference."
         ) from error

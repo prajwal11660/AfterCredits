@@ -5,16 +5,14 @@ from pathlib import Path
 from unittest.mock import patch
 
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-import book_profiles
-import model_runtime
-import recommender
-from book_data import load_books
-from book_profiles import ProfileCacheError
-from book_validation import validate_books
-from model_runtime import ModelUnavailableError
-from story_profile import StoryProfile
+from aftercredits import book_profiles, model_runtime, recommender
+from aftercredits.book_data import load_books
+from aftercredits.book_profiles import ProfileCacheError
+from aftercredits.book_validation import validate_books
+from aftercredits.model_runtime import ModelUnavailableError
+from aftercredits.story_profile import StoryProfile
 
 
 def profile(title, embedding=None):
@@ -77,6 +75,7 @@ class RecommendationTests(unittest.TestCase):
                 "A lonely teenager discovers friendship and belonging.",
                 self.books,
                 top_k=2,
+                ranking_mode="neural_profile",
             )
 
         self.assertEqual(result["method"], "lexical_tfidf")
@@ -108,6 +107,7 @@ class RecommendationTests(unittest.TestCase):
                 "A movie",
                 "A movie description.",
                 cached_books,
+                ranking_mode="neural_profile",
             )
 
         self.assertEqual(result["method"], "model")
@@ -215,6 +215,7 @@ class RecommendationTests(unittest.TestCase):
                 "A movie",
                 "A lonely teenager finds friendship, belonging, and emotional connection.",
                 [self.books[0], {"title": "No description"}],
+                ranking_mode="neural_profile",
             )
 
         self.assertEqual(len(result["recommendations"]), 1)

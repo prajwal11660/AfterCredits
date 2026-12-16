@@ -82,6 +82,48 @@ def lexical_similarities(query, documents):
     ]
 
 
+def bm25_similarities(query, documents, k1=1.5, b=0.75):
+    """Return BM25 relevance scores with document-length normalization."""
+    query_terms = _tokens(query)
+    tokenized_documents = [_tokens(document) for document in documents]
+    if not query_terms or not tokenized_documents:
+        return [0.0] * len(tokenized_documents)
+
+    document_count = len(tokenized_documents)
+    average_length = (
+        sum(map(len, tokenized_documents)) / document_count
+        if document_count
+        else 0.0
+    )
+    document_frequency = Counter(
+        term
+        for tokens in tokenized_documents
+        for term in set(tokens)
+    )
+    scores = []
+    for tokens in tokenized_documents:
+        counts = Counter(tokens)
+        length = len(tokens)
+        score = 0.0
+        for term in query_terms:
+            frequency = counts[term]
+            if not frequency:
+                continue
+            idf = math.log(
+                1.0
+                + (
+                    document_count - document_frequency[term] + 0.5
+                )
+                / (document_frequency[term] + 0.5)
+            )
+            denominator = frequency + k1 * (
+                1.0 - b + b * length / average_length
+            ) if average_length else frequency + k1
+            score += idf * frequency * (k1 + 1.0) / denominator
+        scores.append(score)
+    return scores
+
+
 def lexical_match_terms(query, document):
     """Return query terms that also occur in a candidate's searchable text."""
     query_terms = set(_tokens(query))

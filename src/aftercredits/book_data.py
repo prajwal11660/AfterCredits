@@ -2,14 +2,14 @@ import json
 import logging
 from pathlib import Path
 
-from book_validation import log_book_issues, validate_books
+from .book_validation import log_book_issues, validate_books
 
 
 logger = logging.getLogger(__name__)
 
 
 def load_books():
-    project_root = Path(__file__).resolve().parent.parent
+    project_root = Path(__file__).resolve().parents[2]
     file_path = project_root / "data" / "books.json"
 
     with open(file_path, "r", encoding="utf-8") as file:

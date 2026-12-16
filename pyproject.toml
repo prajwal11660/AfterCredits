@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aftercredits"
+version = "1.0.0"
+description = "Hybrid retrieve-and-rerank book recommendations for movies"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi",
+    "numpy",
+    "requests",
+    "streamlit",
+    "uvicorn",
+]
+
+[project.optional-dependencies]
+ml = [
+    "sentence-transformers",
+    "torch",
+    "transformers",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
